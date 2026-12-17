@@ -7,7 +7,8 @@ import leadRoutes from './routes/leads.js';
 import { prisma } from './lib/prisma.js';
 
 const app = express();
-const PORT = Number(process.env.PORT || 5000);
+// const PORT = Number(process.env.PORT || 5000);
+const PORT = process.env.PORT || 5000
 
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
   .split(',')
