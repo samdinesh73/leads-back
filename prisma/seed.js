@@ -15,10 +15,11 @@ async function main() {
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@leadscrm.com' },
-    update: {},
+    update: { emailVerified: true },
     create: {
       name: 'Leads Admin Control',
       email: 'admin@leadscrm.com',
+      emailVerified: true,
       passwordHash,
       role: 'ADMIN',
       phone: '+91 98400 00001',
@@ -27,10 +28,11 @@ async function main() {
 
   const priya = await prisma.user.upsert({
     where: { email: 'priya@leadscrm.com' },
-    update: {},
+    update: { emailVerified: true },
     create: {
       name: 'Telecaller 1 - Priya',
       email: 'priya@leadscrm.com',
+      emailVerified: true,
       passwordHash,
       role: 'TELECALLER',
       phone: '+91 98400 00002',
@@ -39,15 +41,36 @@ async function main() {
 
   const karthik = await prisma.user.upsert({
     where: { email: 'karthik@leadscrm.com' },
-    update: {},
+    update: { emailVerified: true },
     create: {
       name: 'Telecaller 2 - Karthik',
       email: 'karthik@leadscrm.com',
+      emailVerified: true,
       passwordHash,
       role: 'TELECALLER',
       phone: '+91 98400 00003',
     },
   });
+
+  // Ensure Better Auth credential accounts exist for seeded users
+  for (const seededUser of [admin, priya, karthik]) {
+    const existingAccount = await prisma.account.findFirst({
+      where: {
+        userId: seededUser.id,
+        providerId: 'credential',
+      },
+    });
+    if (!existingAccount) {
+      await prisma.account.create({
+        data: {
+          accountId: String(seededUser.id),
+          providerId: 'credential',
+          userId: seededUser.id,
+          password: passwordHash,
+        },
+      });
+    }
+  }
 
   const existingLeads = await prisma.lead.count();
   if (existingLeads === 0) {

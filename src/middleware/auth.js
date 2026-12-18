@@ -1,23 +1,33 @@
-import jwt from 'jsonwebtoken';
+import { fromNodeHeaders } from 'better-auth/node';
+import { auth } from '../lib/auth.js';
 import { prisma } from '../lib/prisma.js';
 
 export async function authenticate(req, res, next) {
   try {
-    const authHeader = req.headers.authorization;
+    const headers = fromNodeHeaders(req.headers);
     const queryToken =
       typeof req.query?.token === 'string' ? req.query.token.trim() : null;
-    const token =
-      authHeader && authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : queryToken || null;
 
-    if (!token) {
-      return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    if (!headers.get('authorization') && queryToken) {
+      headers.set('authorization', `Bearer ${queryToken}`);
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const sessionData = await auth.api.getSession({ headers });
+    if (!sessionData?.session || !sessionData?.user) {
+      return res
+        .status(401)
+        .json({ error: 'Authentication required. Please sign in.' });
+    }
+
+    const numericUserId = Number(sessionData.user.id);
+    if (!Number.isInteger(numericUserId)) {
+      return res
+        .status(401)
+        .json({ error: 'Invalid or expired session token.' });
+    }
+
     const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
+      where: { id: numericUserId },
       select: {
         id: true,
         name: true,
@@ -29,12 +39,15 @@ export async function authenticate(req, res, next) {
     });
 
     if (!user || !user.isActive) {
-      return res.status(401).json({ error: 'Account is inactive or no longer exists.' });
+      return res
+        .status(401)
+        .json({ error: 'Account is inactive or no longer exists.' });
     }
 
     req.user = user;
+    req.authSession = sessionData.session;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ error: 'Invalid or expired session token.' });
   }
 }
@@ -42,7 +55,9 @@ export async function authenticate(req, res, next) {
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Forbidden: insufficient permissions.' });
+      return res
+        .status(403)
+        .json({ error: 'Forbidden: insufficient permissions.' });
     }
     next();
   };

@@ -96,24 +96,38 @@ router.post('/', requireRole('ADMIN'), async (req, res) => {
 
     const passwordHash = await bcrypt.hash(String(password), 10);
 
-    const created = await prisma.user.create({
-      data: {
-        name: String(name).trim(),
-        email: normalizedEmail,
-        passwordHash,
-        role: 'TELECALLER',
-        phone: phone ? String(phone).trim() : null,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: String(name).trim(),
+          email: normalizedEmail,
+          emailVerified: true,
+          passwordHash,
+          role: 'TELECALLER',
+          phone: phone ? String(phone).trim() : null,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+        },
+      });
+
+      await tx.account.create({
+        data: {
+          accountId: String(user.id),
+          providerId: 'credential',
+          userId: user.id,
+          password: passwordHash,
+        },
+      });
+
+      return user;
     });
 
     return res.status(201).json({
@@ -155,6 +169,10 @@ router.patch('/:id/status', requireRole('ADMIN'), async (req, res) => {
         isActive: true,
       },
     });
+
+    if (!updated.isActive) {
+      await prisma.session.deleteMany({ where: { userId: agentId } });
+    }
 
     return res.json({ agent: updated });
   } catch (err) {
