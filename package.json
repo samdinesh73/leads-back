@@ -27,5 +27,8 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "prisma": "^6.6.0"
+  },
+  "overrides": {
+    "effect": "^3.22.6"
   }
 }
