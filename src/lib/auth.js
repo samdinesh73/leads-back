@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { APIError, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { bearer } from 'better-auth/plugins';
+import { dash } from '@better-auth/infra';
 import { prisma } from './prisma.js';
 
 const trustedOrigins = Array.from(
@@ -91,7 +92,7 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [bearer()],
+  plugins: [bearer(), dash()],
   advanced: {
     database: {
       generateId: 'serial',
