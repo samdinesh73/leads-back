@@ -26,6 +26,13 @@ const baseURL = process.env.BETTER_AUTH_URL?.trim() || {
   protocol: 'auto',
 };
 
+const hasGoogleOAuth = Boolean(
+  process.env.GOOGLE_CLIENT_ID?.trim() &&
+    process.env.GOOGLE_CLIENT_SECRET?.trim()
+);
+
+const isProd = process.env.NODE_ENV === 'production';
+
 export const auth = betterAuth({
   appName: 'Leads CRM',
   secret:
@@ -46,6 +53,16 @@ export const auth = betterAuth({
       verify: async ({ hash, password }) => bcrypt.compare(password, hash),
     },
   },
+  ...(hasGoogleOAuth
+    ? {
+        socialProviders: {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID.trim(),
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET.trim(),
+          },
+        },
+      }
+    : {}),
   user: {
     additionalFields: {
       role: {
@@ -98,5 +115,13 @@ export const auth = betterAuth({
       generateId: 'serial',
     },
     trustedProxyHeaders: true,
+    ...(isProd
+      ? {
+          defaultCookieAttributes: {
+            sameSite: 'none',
+            secure: true,
+          },
+        }
+      : {}),
   },
 });
